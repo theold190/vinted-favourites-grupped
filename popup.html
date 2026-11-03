@@ -1,0 +1,36 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1">
+    <title>Vinted Favourites</title>
+    <link rel="stylesheet" href="popup.css">
+  </head>
+  <body>
+    <main class="app">
+      <header class="topbar">
+        <div>
+          <p class="eyebrow">VINTED / ESPAÑA</p>
+          <h1>Favourites</h1>
+        </div>
+        <button id="refresh" class="refresh" type="button" title="Refresh favourites" aria-label="Refresh favourites">
+          <span aria-hidden="true">↻</span>
+        </button>
+      </header>
+      <p id="status" class="status" role="status" aria-live="polite">Checking active tab…</p>
+      <div class="sort-bar">
+        <label for="sort-by">Sort by</label>
+        <select id="sort-by" aria-label="Sort sellers">
+          <option value="count">Favourites</option>
+          <option value="total">Total price</option>
+          <option value="average">Average price</option>
+          <option value="login">Seller name</option>
+        </select>
+      </div>
+      <section id="logins" class="logins" aria-label="Favourite sellers"></section>
+      <footer id="footer" class="footer" hidden></footer>
+    </main>
+    <aside id="item-tooltip" class="item-tooltip" role="tooltip" hidden></aside>
+    <script src="popup.js"></script>
+  </body>
+</html>
