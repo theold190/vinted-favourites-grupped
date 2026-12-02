@@ -14,7 +14,17 @@ async function readSellerCounts() {
     .map((entry) => getFirstPageUrl(entry.name))
     .filter(Boolean))];
 
-  const paginatedPayloads = await Promise.all(firstPageUrls.map(fetchAllFavouritePages));
+  let paginatedPayloads;
+  if (firstPageUrls.length === 0) {
+    const userId = findCurrentUserId(payloads);
+    if (userId) {
+      paginatedPayloads = await fetchFavouriteEndpointCandidates(userId);
+    }
+  }
+
+  if (!paginatedPayloads) {
+    paginatedPayloads = await Promise.all(firstPageUrls.map(fetchAllFavouritePages));
+  }
   payloads.push(...paginatedPayloads.flat());
 
   const items = payloads.flatMap(findFavouriteItems);
@@ -59,7 +69,7 @@ async function readSellerCounts() {
 function getFirstPageUrl(url) {
   try {
     const parsedUrl = new URL(url);
-    if (parsedUrl.origin !== location.origin || !/^\/api\/v2\/users\/\d+\/items\/favou?rites?\/?$/i.test(parsedUrl.pathname)) {
+    if (parsedUrl.origin !== location.origin || !/^\/api\/v2\/users\/\d+\/items\/favourites\/?$/i.test(parsedUrl.pathname)) {
       return null;
     }
     parsedUrl.searchParams.delete("next_page_token");
@@ -67,6 +77,40 @@ function getFirstPageUrl(url) {
   } catch {
     return null;
   }
+}
+
+function findCurrentUserId(payloads) {
+  const initialUserMatch = document.documentElement.innerHTML.match(
+    /initialUserState.{0,300}?(?:\\?"?)user(?:\\?"?)\s*:.{0,300}?(?:\\?"?)id(?:\\?"?)\s*:\s*(\d+)/i
+  ) || document.documentElement.innerHTML.match(
+    /["\\]?initialUserState["\\]?\s*:\s*\{.{0,300}?["\\]?id["\\]?\s*:\s*(\d+)/i
+  );
+  if (initialUserMatch) return Number(initialUserMatch[1]);
+
+  for (const payload of payloads) {
+    const initialUser = findObjectValue(payload, (value) =>
+      typeof value?.initialUserState?.user?.id === "number"
+    );
+    if (initialUser) return initialUser.initialUserState.user.id;
+  }
+  return null;
+}
+
+function findObjectValue(value, predicate, visited = new Set()) {
+  if (!value || typeof value !== "object" || visited.has(value)) return null;
+  visited.add(value);
+  if (predicate(value)) return value;
+  for (const child of Array.isArray(value) ? value : Object.values(value)) {
+    const found = findObjectValue(child, predicate, visited);
+    if (found) return found;
+  }
+  return null;
+}
+
+async function fetchFavouriteEndpointCandidates(userId) {
+  return fetchAllFavouritePages(
+    `${location.origin}/api/v2/users/${userId}/items/favourites`
+  );
 }
 
 async function fetchAllFavouritePages(firstPageUrl) {
@@ -92,7 +136,10 @@ async function fetchAllFavouritePages(firstPageUrl) {
         throw new Error("Vinted returned an unexpected favourites page format.");
       }
       payloads.push(payload);
-      const token = payload.pagination?.next_page_token;
+      const token = payload.pagination?.next_page_token
+        ?? payload.pagination?.next_page_cursor
+        ?? payload.next_page_token
+        ?? payload.next_page_cursor;
       if (token === null || token === undefined || token === "") {
         nextPageToken = null;
         break;
